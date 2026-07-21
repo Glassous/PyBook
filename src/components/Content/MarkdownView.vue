@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
-import MarkdownIt from 'markdown-it'
+import { ref, watch, nextTick, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useDocsStore } from '../../stores/docs'
 import { fetchMarkdown } from '../../utils/fetchDoc'
-import IconCopy from '../icons/IconCopy.vue'
-import IconCheck from '../icons/IconCheck.vue'
+import { createMd, installHeadingAnchors } from '../Markdown/useMarkdownIt'
+import { enhanceCodeBlocks } from '../Markdown/enhanceCodeBlocks'
+import '../Markdown/code-theme.css'
 
 const docs = useDocsStore()
 const { activeTab } = storeToRefs(docs)
@@ -16,35 +16,11 @@ const loading = ref(false)
 const error = ref('')
 const headings = ref<{ level: number; text: string; id: string }[]>([])
 
-const md = new MarkdownIt({
-  html: true,
-  linkify: true,
-  breaks: false,
-  typographer: false
-})
+const md = createMd()
 
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s-]/gu, '')
-    .trim()
-    .replace(/\s+/g, '-')
-}
-
-md.renderer.rules.heading_open = function (tokens, idx) {
-  const token = tokens[idx]
-  const level = token.markup.length
-  const next = tokens[idx + 1]
-  const text = next?.content ?? ''
-  const id = slugify(text)
+installHeadingAnchors(md, (level, text, id) => {
   headings.value.push({ level, text, id })
-  return `<h${level} id="${id}" data-anchor="${id}">`
-}
-
-md.renderer.rules.heading_close = function (tokens, idx) {
-  const level = tokens[idx].markup.length
-  return `</h${level}>`
-}
+})
 
 async function loadContent() {
   if (!activeTab.value) {
@@ -60,39 +36,22 @@ async function loadContent() {
     html.value = md.render(text)
     activeTab.value.lastLoadedAt = Date.now()
     activeTab.value.error = undefined
+    
+    // 1. 先关闭 loading，通知 Vue 在 nextTick 时挂载真实 DOM 元素
+    loading.value = false
+    activeTab.value.loading = false
+    
+    // 2. 等待 Vue 完成真实 DOM 的挂载
     await nextTick()
-    enhanceCodeBlocks()
+    
+    // 3. 此时 DOM 已经存在，可以安全地进行 DOM 节点增强
+    if (containerRef.value) enhanceCodeBlocks(containerRef.value)
   } catch (e: any) {
     error.value = e.message || '加载失败'
     activeTab.value.error = error.value
-  } finally {
     loading.value = false
     activeTab.value.loading = false
   }
-}
-
-function enhanceCodeBlocks() {
-  if (!containerRef.value) return
-  const blocks = containerRef.value.querySelectorAll('pre > code')
-  blocks.forEach((code) => {
-    const pre = code.parentElement as HTMLElement
-    if (pre.querySelector('.code-copy-btn')) return
-    pre.style.position = 'relative'
-    const btn = document.createElement('button')
-    btn.className = 'code-copy-btn'
-    btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
-    btn.addEventListener('click', () => {
-      const text = (code as HTMLElement).innerText
-      navigator.clipboard?.writeText(text)
-      btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
-      btn.classList.add('copied')
-      setTimeout(() => {
-        btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
-        btn.classList.remove('copied')
-      }, 1500)
-    })
-    pre.appendChild(btn)
-  })
 }
 
 watch(activeTab, () => {
@@ -338,9 +297,21 @@ onMounted(() => {
   border-radius: var(--radius-md);
 }
 
-/* Copy button on code blocks */
-.markdown-body .code-copy-btn {
+/* Code block hover controls */
+.markdown-body .code-copy-btn,
+.markdown-body .code-lang-label {
   position: absolute;
+  opacity: 0;
+  transition: opacity var(--transition);
+}
+
+.markdown-body pre:hover .code-copy-btn,
+.markdown-body pre:hover .code-lang-label {
+  opacity: 1;
+}
+
+/* Copy button (top-right) */
+.markdown-body .code-copy-btn {
   top: 8px;
   right: 8px;
   display: inline-flex;
@@ -353,12 +324,7 @@ onMounted(() => {
   background: var(--bg);
   color: var(--fg-muted);
   border-radius: var(--radius-sm);
-  opacity: 0;
   transition: opacity var(--transition), color var(--transition), background var(--transition);
-}
-
-.markdown-body pre:hover .code-copy-btn {
-  opacity: 1;
 }
 
 .markdown-body .code-copy-btn:hover {
@@ -369,5 +335,20 @@ onMounted(() => {
 .markdown-body .code-copy-btn.copied {
   color: var(--success);
   border-color: var(--success);
+}
+
+/* Language label (bottom-right) */
+.markdown-body .code-lang-label {
+  bottom: 6px;
+  right: 8px;
+  font-size: 11px;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  color: var(--fg-subtle);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 1px 6px;
+  pointer-events: none;
+  transition: opacity var(--transition);
 }
 </style>

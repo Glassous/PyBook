@@ -28,12 +28,14 @@ function select(id: string) {
       </template>
       <template v-else>
         <div v-if="pinnedTabs.length" class="section-label">已固定</div>
-        <button
+        <div
           v-for="tab in pinnedTabs"
           :key="tab.id"
           class="item pinned"
           :class="{ active: tab.id === activeTabId }"
           @click="select(tab.id)"
+          tabindex="0"
+          role="button"
         >
           <IconPinFilled :size="11" class="pin-icon" />
           <span class="label">{{ tab.title }}</span>
@@ -52,15 +54,17 @@ function select(id: string) {
           >
             <IconClose :size="12" />
           </button>
-        </button>
+        </div>
 
         <div v-if="pinnedTabs.length && normalTabs.length" class="section-label">常规</div>
-        <button
+        <div
           v-for="tab in normalTabs"
           :key="tab.id"
           class="item"
           :class="{ active: tab.id === activeTabId, error: tab.error }"
           @click="select(tab.id)"
+          tabindex="0"
+          role="button"
         >
           <span class="label">{{ tab.title }}</span>
           <span v-if="tab.loading" class="loading-dot"></span>
@@ -71,7 +75,7 @@ function select(id: string) {
           >
             <IconClose :size="12" />
           </button>
-        </button>
+        </div>
       </template>
     </div>
   </div>
@@ -144,6 +148,11 @@ function select(id: string) {
 .item:hover {
   background: var(--bg-subtle);
   color: var(--fg);
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .item.active {

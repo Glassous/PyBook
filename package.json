@@ -10,6 +10,7 @@
     "typecheck": "vue-tsc -b --noEmit"
   },
   "dependencies": {
+    "highlight.js": "^11.11.1",
     "markdown-it": "^14.1.0",
     "pinia": "^2.2.0",
     "vue": "^3.4.0",
