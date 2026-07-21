@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useDocsStore } from '../../stores/docs'
 import type { DocNode } from '../../types/doc'
-import IconChevronRight from '../icons/IconChevronRight.vue'
-import IconChevronDown from '../icons/IconChevronDown.vue'
 import IconFile from '../icons/IconFile.vue'
 import IconFolder from '../icons/IconFolder.vue'
 import IconPinFilled from '../icons/IconPinFilled.vue'
@@ -14,6 +12,9 @@ import ContextMenu, { type MenuItem } from '../ContextMenu.vue'
 
 const docs = useDocsStore()
 const { manifest, openTabs, activeTabId } = storeToRefs(docs)
+
+defineProps<{ mobile?: boolean }>()
+defineEmits<{ close: [] }>()
 
 const filterText = ref('')
 const expanded = ref<Record<string, boolean>>({})
@@ -54,22 +55,6 @@ function toggle(key: string) {
 function closeNode(fullPath: string, e: Event) {
   e.stopPropagation()
   docs.closeTab(fullPath)
-}
-
-function expandAll() {
-  function walk(nodes: DocNode[], parent: string) {
-    for (const n of nodes) {
-      if (!isLeaf(n)) {
-        expanded.value[buildPath(n, parent)] = true
-        walk(n.children ?? [], buildPath(n, parent))
-      }
-    }
-  }
-  if (manifest.value) walk(manifest.value.children, manifest.value.root)
-}
-
-function collapseAll() {
-  expanded.value = {}
 }
 
 function onContext(e: MouseEvent, node: DocNode, fullPath: string) {
@@ -120,14 +105,6 @@ function onMenuSelect(id: string) {
       break
   }
 }
-
-watch(
-  manifest,
-  (m) => {
-    if (m) expandAll()
-  },
-  { immediate: true }
-)
 </script>
 
 <template>
@@ -144,14 +121,14 @@ watch(
           <IconClose :size="12" />
         </button>
       </div>
-      <div class="header-actions">
-        <button class="action-btn" title="全部展开" @click="expandAll">
-          <IconChevronDown :size="14" />
-        </button>
-        <button class="action-btn" title="全部折叠" @click="collapseAll">
-          <IconChevronRight :size="14" />
-        </button>
-      </div>
+      <button
+        v-if="mobile"
+        class="sidebar-close-btn"
+        title="关闭侧栏"
+        @click="$emit('close')"
+      >
+        <IconClose :size="14" />
+      </button>
     </div>
 
     <div class="tree-scroll">
@@ -240,24 +217,21 @@ watch(
   background: var(--bg-inset);
 }
 
-.header-actions {
-  display: inline-flex;
-  gap: 2px;
-}
-
-.action-btn {
+.sidebar-close-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
+  width: 28px;
   height: 28px;
   border: none;
   background: transparent;
   color: var(--fg-muted);
   border-radius: var(--radius-sm);
+  flex-shrink: 0;
+  transition: background var(--transition), color var(--transition);
 }
 
-.action-btn:hover {
+.sidebar-close-btn:hover {
   background: var(--bg-inset);
   color: var(--fg);
 }

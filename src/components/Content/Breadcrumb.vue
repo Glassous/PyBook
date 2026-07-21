@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useDocsStore } from '../../stores/docs'
 import Tooltip from '../Tooltip.vue'
 import IconRefresh from '../icons/IconRefresh.vue'
@@ -8,10 +9,25 @@ import IconSidebar from '../icons/IconSidebar.vue'
 
 const docs = useDocsStore()
 const { activeTab, outlineCollapsed } = storeToRefs(docs)
+
+const isMobile = ref(false)
+
+function check() {
+  isMobile.value = window.innerWidth < 768
+}
+
+onMounted(() => {
+  check()
+  window.addEventListener('resize', check)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', check)
+})
 </script>
 
 <template>
-  <div class="breadcrumb">
+  <div v-if="!isMobile" class="breadcrumb">
     <div class="crumbs">
       <template v-if="activeTab">
         <span v-for="(bc, i) in activeTab.breadcrumb" :key="i" class="crumb">

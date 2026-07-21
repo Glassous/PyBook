@@ -114,7 +114,7 @@ onMounted(() => {
       <button @click="loadContent">重试</button>
     </div>
     <div v-else-if="!activeTab" class="empty">
-      <div class="empty-icon">📚</div>
+      <img src="/python-logo.svg" alt="" class="empty-icon" />
       <p class="empty-title">Python 手册</p>
       <p class="empty-desc">从左侧选择一个章节开始阅读</p>
     </div>
@@ -169,8 +169,10 @@ onMounted(() => {
 }
 
 .empty-icon {
-  font-size: 64px;
-  margin-bottom: 16px;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 16px;
+  display: block;
 }
 
 .empty-title {

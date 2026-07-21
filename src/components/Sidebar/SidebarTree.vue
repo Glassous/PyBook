@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 import type { DocNode } from '../../types/doc'
 import IconChevronRight from '../icons/IconChevronRight.vue'
-import IconChevronDown from '../icons/IconChevronDown.vue'
 import IconFile from '../icons/IconFile.vue'
 import IconFolder from '../icons/IconFolder.vue'
 import IconPinFilled from '../icons/IconPinFilled.vue'
@@ -40,8 +39,16 @@ const visibleNodes = computed(() =>
   props.nodes.filter((n) => nodeMatchesFilter(n, props.root))
 )
 
-function shouldForceExpand(): boolean {
-  return props.filter.trim().length > 0
+function isNodeOpen(node: DocNode): boolean {
+  return !!props.filter.trim() || props.expanded[props.buildPath(node, props.root)] === true
+}
+
+function folderIcon(node: DocNode): string | null {
+  const t = node.title
+  if (t === 'Python 语言参考手册') return '/python-logo.svg'
+  if (t === 'FastApi' || t === 'FastAPI') return '/FastAPI.svg'
+  if (t === 'LangChain' || t === 'langchain') return '/langchain.svg'
+  return null
 }
 </script>
 
@@ -59,16 +66,18 @@ function shouldForceExpand(): boolean {
         @click="select(node, buildPath(node, root))"
         @contextmenu="context($event, node, buildPath(node, root))"
       >
-        <span class="caret" v-if="!isLeaf(node)">
-          <IconChevronDown
-            v-if="filter.trim() || expanded[buildPath(node, root)] !== false"
-            :size="14"
-          />
-          <IconChevronRight v-else :size="14" />
+        <span class="caret" v-if="!isLeaf(node)" :class="{ open: isNodeOpen(node) }">
+          <IconChevronRight :size="14" />
         </span>
         <span class="caret placeholder" v-else></span>
 
-        <IconFolder v-if="!isLeaf(node)" :size="14" class="node-icon" />
+        <img
+          v-if="!isLeaf(node) && folderIcon(node)"
+          :src="folderIcon(node)!"
+          alt=""
+          class="node-icon node-logo"
+        />
+        <IconFolder v-else-if="!isLeaf(node)" :size="14" class="node-icon" />
         <IconFile v-else :size="14" class="node-icon" />
 
         <span class="label">{{ node.title }}</span>
@@ -91,24 +100,27 @@ function shouldForceExpand(): boolean {
         </span>
       </div>
       <div
-        v-if="!isLeaf(node) && (filter.trim() || expanded[buildPath(node, root)] !== false) && node.children"
-        class="children"
+        v-if="!isLeaf(node) && node.children"
+        class="children-wrap"
+        :class="{ open: isNodeOpen(node) }"
       >
-        <SidebarTree
-          :nodes="node.children"
-          :root="buildPath(node, root)"
-          :filter="filter"
-          :build-path="buildPath"
-          :is-leaf="isLeaf"
-          :is-opened="isOpened"
-          :is-active="isActive"
-          :is-pinned="isPinned"
-          :expanded="expanded"
-          :select="select"
-          :toggle="toggle"
-          :close="close"
-          :context="context"
-        />
+        <div class="children-inner">
+          <SidebarTree
+            :nodes="node.children"
+            :root="buildPath(node, root)"
+            :filter="filter"
+            :build-path="buildPath"
+            :is-leaf="isLeaf"
+            :is-opened="isOpened"
+            :is-active="isActive"
+            :is-pinned="isPinned"
+            :expanded="expanded"
+            :select="select"
+            :toggle="toggle"
+            :close="close"
+            :context="context"
+          />
+        </div>
       </div>
     </div>
   </div>
@@ -159,6 +171,11 @@ function shouldForceExpand(): boolean {
   width: 14px;
   color: var(--fg-muted);
   flex-shrink: 0;
+  transition: transform 180ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.caret.open {
+  transform: rotate(90deg);
 }
 
 .caret.placeholder {
@@ -168,6 +185,12 @@ function shouldForceExpand(): boolean {
 .node-icon {
   color: var(--fg-muted);
   flex-shrink: 0;
+}
+
+.node-logo {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
 }
 
 .node-row.active .node-icon {
@@ -229,7 +252,19 @@ function shouldForceExpand(): boolean {
   color: var(--danger);
 }
 
-.children {
+.children-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms cubic-bezier(0.4, 0, 0.2, 1);
   margin-left: 14px;
+}
+
+.children-wrap.open {
+  grid-template-rows: 1fr;
+}
+
+.children-inner {
+  overflow: hidden;
+  min-height: 0;
 }
 </style>
