@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useDocsStore } from '../../stores/docs'
 import Breadcrumb from './Breadcrumb.vue'
 import TabBar from './TabBar.vue'
@@ -8,13 +8,46 @@ import MarkdownView from './MarkdownView.vue'
 import Outline from './Outline.vue'
 
 const docs = useDocsStore()
-const { outlineCollapsed } = storeToRefs(docs)
+const { activeTab, outlineCollapsed } = storeToRefs(docs)
 
 const isMobile = ref(false)
+const docAreaRef = ref<HTMLElement | null>(null)
 
 function check() {
   isMobile.value = window.innerWidth < 768
 }
+
+// Save the outgoing tab's scroll position when switching tabs.
+// The watcher runs pre-flush (before DOM re-render), so docAreaRef still
+// holds the previous tab's scroll offset at this point.
+watch(
+  () => activeTab.value?.id,
+  (_newId, oldId) => {
+    if (!oldId || !docAreaRef.value) return
+    const oldTab = docs.openTabs.find((t) => t.id === oldId)
+    if (oldTab) {
+      oldTab.scrollY = docAreaRef.value.scrollTop
+    }
+  }
+)
+
+// Restore the incoming tab's scroll position after its content finishes
+// loading. lastLoadedAt is set by MarkdownView once the HTML is rendered.
+watch(
+  () => activeTab.value?.lastLoadedAt,
+  async () => {
+    const y = activeTab.value?.scrollY
+    if (!docAreaRef.value || !y) return
+    // Wait for the DOM to render the new content (skeleton → article).
+    await nextTick()
+    // rAF ensures layout/paint is done so scrollHeight is correct.
+    requestAnimationFrame(() => {
+      if (docAreaRef.value) {
+        docAreaRef.value.scrollTop = y
+      }
+    })
+  }
+)
 
 onMounted(() => {
   check()
@@ -31,7 +64,7 @@ onBeforeUnmount(() => {
     <Breadcrumb />
     <TabBar v-if="!isMobile && docs.openTabs.length" />
     <div class="content-body">
-      <div class="doc-area">
+      <div class="doc-area" ref="docAreaRef">
         <MarkdownView />
       </div>
 

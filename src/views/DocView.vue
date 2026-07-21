@@ -27,16 +27,23 @@ function checkResponsive() {
   }
 }
 
+function onPageHide() {
+  docs.saveSession()
+}
+
 onMounted(async () => {
   loadTheme()
   await docs.loadManifest()
+  docs.checkSavedSession()
   checkResponsive()
   window.addEventListener('resize', checkResponsive)
+  window.addEventListener('pagehide', onPageHide)
 })
 
 onBeforeUnmount(() => {
   cleanupTheme()
   window.removeEventListener('resize', checkResponsive)
+  window.removeEventListener('pagehide', onPageHide)
 })
 
 const showSidebarDrawer = computed(() => isMobile.value && mobileSidebarOpen.value)

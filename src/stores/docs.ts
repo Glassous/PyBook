@@ -214,6 +214,91 @@ export const useDocsStore = defineStore('docs', () => {
     searchOpen.value = false
   }
 
+  // ── Last-session persistence (only one session back) ─────────────
+  const SESSION_KEY = 'pybooks-last-session'
+  const hasSavedSession = ref(false)
+
+  interface SavedTab {
+    path: string
+    title: string
+    breadcrumb: string[]
+    pinned?: boolean
+    scrollY?: number
+  }
+
+  interface SavedSession {
+    tabs: SavedTab[]
+    activeTabId: string | null
+  }
+
+  function checkSavedSession() {
+    hasSavedSession.value = !!localStorage.getItem(SESSION_KEY)
+  }
+
+  function saveSession() {
+    if (openTabs.value.length === 0) {
+      localStorage.removeItem(SESSION_KEY)
+      hasSavedSession.value = false
+      return
+    }
+    const session: SavedSession = {
+      tabs: openTabs.value.map((t) => ({
+        path: t.path,
+        title: t.title,
+        breadcrumb: t.breadcrumb,
+        pinned: t.pinned,
+        scrollY: t.scrollY
+      })),
+      activeTabId: activeTabId.value
+    }
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+      hasSavedSession.value = true
+    } catch {
+      // storage might be full / unavailable — silently ignore
+    }
+  }
+
+  async function restoreSession() {
+    const data = localStorage.getItem(SESSION_KEY)
+    if (!data) return
+    let session: SavedSession
+    try {
+      session = JSON.parse(data)
+    } catch {
+      return
+    }
+    await loadManifest()
+
+    for (const saved of session.tabs) {
+      const leaf = findLeafByPath(saved.path)
+      if (!leaf) continue // path may no longer exist
+      const tabId = leaf.fullPath
+      if (openTabs.value.find((t) => t.id === tabId)) continue
+      openTabs.value.push({
+        id: tabId,
+        path: leaf.fullPath,
+        title: leaf.node.title,
+        breadcrumb: leaf.breadcrumb,
+        pinned: saved.pinned,
+        scrollY: saved.scrollY,
+        loading: false
+      })
+    }
+
+    const activeId = session.activeTabId
+    if (activeId && openTabs.value.find((t) => t.id === activeId)) {
+      activeTabId.value = activeId
+      const tab = openTabs.value.find((t) => t.id === activeId)!
+      if (history.value[history.value.length - 1] !== activeId) {
+        history.value.push(activeId)
+      }
+      historyIndex.value = history.value.length - 1
+      recent.value = [activeId, ...recent.value.filter((r) => r !== activeId)].slice(0, 20)
+      await loadTabContent(tab)
+    }
+  }
+
   return {
     manifest,
     openTabs,
@@ -231,6 +316,7 @@ export const useDocsStore = defineStore('docs', () => {
     flatLeaves,
     canGoBack,
     canGoForward,
+    hasSavedSession,
     loadManifest,
     openTab,
     reloadActiveTab,
@@ -245,6 +331,9 @@ export const useDocsStore = defineStore('docs', () => {
     toggleSidebar,
     toggleOutline,
     openSearch,
-    closeSearch
+    closeSearch,
+    checkSavedSession,
+    saveSession,
+    restoreSession
   }
 })

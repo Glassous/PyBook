@@ -14,6 +14,7 @@ const containerRef = ref<HTMLElement | null>(null)
 const html = ref('')
 const loading = ref(false)
 const error = ref('')
+const restoring = ref(false)
 const headings = ref<{ level: number; text: string; id: string }[]>([])
 
 const md = createMd()
@@ -61,6 +62,15 @@ watch(activeTab, () => {
 onMounted(() => {
   loadContent()
 })
+
+async function onRestore() {
+  restoring.value = true
+  try {
+    await docs.restoreSession()
+  } finally {
+    restoring.value = false
+  }
+}
 </script>
 
 <template>
@@ -76,6 +86,14 @@ onMounted(() => {
       <img src="/python-logo.svg" alt="" class="empty-icon" />
       <p class="empty-title">Python 手册</p>
       <p class="empty-desc">从左侧选择一个章节开始阅读</p>
+      <button
+        v-if="docs.hasSavedSession"
+        class="restore-btn"
+        :disabled="restoring"
+        @click="onRestore"
+      >
+        {{ restoring ? '恢复中…' : '恢复上次阅读' }}
+      </button>
     </div>
     <article v-else class="markdown-body" v-html="html"></article>
   </div>
@@ -143,6 +161,43 @@ onMounted(() => {
 
 .empty-desc {
   font-size: 14px;
+}
+
+.restore-btn {
+  margin-top: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 22px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  box-shadow: var(--shadow-sm);
+  transition: all var(--transition);
+}
+
+.restore-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: var(--shadow-md);
+}
+
+.restore-btn:active:not(:disabled) {
+  background: var(--accent-soft);
+  filter: brightness(0.97);
+  box-shadow: var(--shadow-sm);
+}
+
+.restore-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+  box-shadow: none;
 }
 </style>
 
