@@ -3,13 +3,33 @@ import { storeToRefs } from 'pinia'
 import { useDocsStore } from '../../stores/docs'
 import ContextMenu, { type MenuItem } from '../ContextMenu.vue'
 import { ref, computed } from 'vue'
+import { VueDraggable } from 'vue-draggable-plus'
+import type { MoveEvent } from 'sortablejs'
+import type { OpenTab } from '../../types/doc'
 import IconClose from '../icons/IconClose.vue'
 import IconPinFilled from '../icons/IconPinFilled.vue'
 
 const docs = useDocsStore()
-const { pinnedTabs, normalTabs, activeTabId } = storeToRefs(docs)
+const { activeTabId } = storeToRefs(docs)
 
 const contextMenu = ref<{ x: number; y: number; tabId: string } | null>(null)
+
+// Single source of truth for the draggable list. Setter writes the new order
+// back into the store's openTabs array in place.
+const tabsList = computed<OpenTab[]>({
+  get: () => docs.openTabs,
+  set: (val) => {
+    docs.openTabs.splice(0, docs.openTabs.length, ...val)
+  }
+})
+
+// Prevent dragging a tab across the pinned / normal boundary.
+function onMove(evt: MoveEvent): boolean | -1 | 1 | void {
+  const dragged = (evt as any).draggedContext?.element as OpenTab | undefined
+  const related = (evt as any).relatedContext?.element as OpenTab | undefined
+  if (!dragged || !related) return
+  if (dragged.pinned !== related.pinned) return false
+}
 
 function openTab(id: string) {
   docs.setActive(id)
@@ -71,40 +91,43 @@ function onMenuSelect(action: string) {
 
 <template>
   <div class="tabbar">
-    <div class="tabs">
+    <VueDraggable
+      v-model="tabsList"
+      :animation="200"
+      :move="onMove"
+      :filter="'.close-btn, .pin-icon'"
+      :prevent-on-filter="true"
+      :draggable="'.tab'"
+      :chosen-class="'sortable-chosen'"
+      :ghost-class="'sortable-ghost'"
+      :drag-class="'sortable-drag'"
+      class="tabs"
+    >
       <div
-        v-for="tab in pinnedTabs"
-        :key="tab.id"
-        class="tab pinned"
-        :class="{ active: tab.id === activeTabId }"
-        @click="openTab(tab.id)"
-        @contextmenu="onContext($event, tab.id)"
-        @middleclick="closeTab(tab.id, $event)"
-      >
-        <IconPinFilled :size="11" class="pin-icon" />
-        <span class="title">{{ tab.title }}</span>
-        <button class="close-btn" @click="closeTab(tab.id, $event)">
-          <IconClose :size="12" />
-        </button>
-      </div>
-
-      <div
-        v-for="tab in normalTabs"
+        v-for="tab in tabsList"
         :key="tab.id"
         class="tab"
-        :class="{ active: tab.id === activeTabId, error: tab.error }"
+        :class="{
+          active: tab.id === activeTabId,
+          pinned: tab.pinned,
+          error: !tab.pinned && tab.error
+        }"
+        :title="tab.title"
         @click="openTab(tab.id)"
         @contextmenu="onContext($event, tab.id)"
         @auxclick="closeTab(tab.id, $event)"
       >
+        <IconPinFilled v-if="tab.pinned" :size="11" class="pin-icon" />
         <span class="title">{{ tab.title }}</span>
-        <span v-if="tab.loading" class="loading-dot"></span>
-        <span v-else-if="tab.error" class="err-dot" :title="tab.error">!</span>
+        <template v-if="!tab.pinned">
+          <span v-if="tab.loading" class="loading-dot"></span>
+          <span v-else-if="tab.error" class="err-dot" :title="tab.error">!</span>
+        </template>
         <button class="close-btn" @click="closeTab(tab.id, $event)">
           <IconClose :size="12" />
         </button>
       </div>
-    </div>
+    </VueDraggable>
 
     <ContextMenu
       v-if="contextMenu"
@@ -155,6 +178,7 @@ function onMenuSelect(action: string) {
   white-space: nowrap;
   flex-shrink: 0;
   transition: background var(--transition), color var(--transition);
+  user-select: none;
 }
 
 .tab:hover {
@@ -251,5 +275,23 @@ function onMenuSelect(action: string) {
 .close-btn:hover {
   background: var(--bg-inset);
   color: var(--danger);
+}
+
+/* Drag states */
+.tab.sortable-chosen {
+  cursor: grabbing;
+}
+
+.tab.sortable-ghost {
+  opacity: 0.35;
+  background: var(--bg-inset);
+}
+
+.tab.sortable-drag {
+  cursor: grabbing;
+  opacity: 0.95;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  background: var(--bg);
+  color: var(--fg);
 }
 </style>

@@ -160,7 +160,13 @@ export const useDocsStore = defineStore('docs', () => {
 
   function togglePin(id: string) {
     const tab = openTabs.value.find((t) => t.id === id)
-    if (tab) tab.pinned = !tab.pinned
+    if (!tab) return
+    tab.pinned = !tab.pinned
+    // Re-sort so pinned tabs always precede normal tabs, preserving
+    // relative order within each group. Keeps the draggable list consistent.
+    const pinned = openTabs.value.filter((t) => t.pinned)
+    const normal = openTabs.value.filter((t) => !t.pinned)
+    openTabs.value = [...pinned, ...normal]
   }
 
   function setActive(id: string) {
