@@ -26,7 +26,7 @@ function flatten(
   for (const node of nodes) {
     const fullPath = resolvePath(node, parentPath)
     const bc = [...breadcrumb, node.title]
-    if (isLeaf(node)) {
+    if (isLeaf(node) && !node.url) {
       out.push({ node, fullPath, breadcrumb: bc })
     } else {
       flatten(node.children ?? [], fullPath, bc, out)

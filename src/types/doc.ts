@@ -2,6 +2,8 @@ export interface DocNode {
   title: string
   path: string
   children?: DocNode[]
+  url?: string
+  icon?: string
 }
 
 export interface DocManifest {

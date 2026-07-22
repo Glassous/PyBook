@@ -6,6 +6,7 @@ import IconFile from '../icons/IconFile.vue'
 import IconFolder from '../icons/IconFolder.vue'
 import IconPinFilled from '../icons/IconPinFilled.vue'
 import IconClose from '../icons/IconClose.vue'
+import IconExternal from '../icons/IconExternal.vue'
 
 const props = defineProps<{
   nodes: DocNode[]
@@ -43,12 +44,10 @@ function isNodeOpen(node: DocNode): boolean {
   return !!props.filter.trim() || props.expanded[props.buildPath(node, props.root)] === true
 }
 
-function folderIcon(node: DocNode): string | null {
-  const t = node.title
-  if (t === 'Python 语言参考手册') return '/python-logo.svg'
-  if (t === 'FastApi' || t === 'FastAPI') return '/FastAPI.svg'
-  if (t === 'LangChain' || t === 'langchain') return '/langchain.svg'
-  return null
+function openExternal(node: DocNode, e: Event) {
+  if (!node.url) return
+  e.stopPropagation()
+  window.open(node.url, '_blank', 'noopener')
 }
 </script>
 
@@ -72,10 +71,11 @@ function folderIcon(node: DocNode): string | null {
         <span class="caret placeholder" v-else></span>
 
         <img
-          v-if="!isLeaf(node) && folderIcon(node)"
-          :src="folderIcon(node)!"
+          v-if="node.icon"
+          :src="node.icon"
           alt=""
           class="node-icon node-logo"
+          @error="(e) => (e.target as HTMLImageElement).style.display = 'none'"
         />
         <IconFolder v-else-if="!isLeaf(node)" :size="14" class="node-icon" />
         <IconFile v-else :size="14" class="node-icon" />
@@ -83,6 +83,14 @@ function folderIcon(node: DocNode): string | null {
         <span class="label">{{ node.title }}</span>
 
         <span class="badges">
+          <button
+            v-if="node.url"
+            class="ext-link"
+            title="打开官网"
+            @click="openExternal(node, $event)"
+          >
+            <IconExternal :size="12" />
+          </button>
           <IconPinFilled v-if="isPinned(buildPath(node, root))" :size="12" class="pin" />
           <span
             v-if="isLeaf(node) && isOpened(buildPath(node, root))"
@@ -191,6 +199,24 @@ function folderIcon(node: DocNode): string | null {
   width: 14px;
   height: 14px;
   object-fit: contain;
+}
+
+.ext-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: none;
+  background: transparent;
+  color: var(--fg-muted);
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+.ext-link:hover {
+  background: var(--bg-inset);
+  color: var(--accent);
 }
 
 .node-row.active .node-icon {
