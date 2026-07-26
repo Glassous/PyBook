@@ -8,7 +8,6 @@ import TopBar from '../components/TopBar.vue'
 import TheSidebar from '../components/Sidebar/TheSidebar.vue'
 import TheContent from '../components/Content/TheContent.vue'
 import TabsDrawer from '../components/Content/TabsDrawer.vue'
-import SearchPalette from '../components/SearchPalette.vue'
 
 const docs = useDocsStore()
 const { sidebarCollapsed } = storeToRefs(docs)
@@ -97,8 +96,6 @@ const showSidebarDrawer = computed(() => isMobile.value && mobileSidebarOpen.val
         </div>
       </div>
     </Transition>
-
-    <SearchPalette />
   </div>
 </template>
 

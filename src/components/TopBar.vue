@@ -5,8 +5,8 @@ import { useDocsStore } from '../stores/docs'
 import { useTheme } from '../composables/useTheme'
 import Tooltip from './Tooltip.vue'
 import KbdHint from './KbdHint.vue'
+import SearchBox from './SearchBox.vue'
 import IconMenu from './icons/IconMenu.vue'
-import IconSearch from './icons/IconSearch.vue'
 import IconSun from './icons/IconSun.vue'
 import IconMoon from './icons/IconMoon.vue'
 import IconMonitor from './icons/IconMonitor.vue'
@@ -89,11 +89,7 @@ const themeLabel = computed(() => {
       </div>
 
       <div v-if="!isMobile" class="center">
-        <button class="search-trigger" @click="docs.openSearch">
-          <IconSearch :size="14" />
-          <span class="search-placeholder">搜索章节...</span>
-          <KbdHint mac="⌘K" win="Ctrl+K" />
-        </button>
+        <SearchBox variant="desktop" />
       </div>
 
       <div class="right">
@@ -111,10 +107,7 @@ const themeLabel = computed(() => {
     </div>
 
     <div v-if="isMobile" class="row row-2">
-      <button class="search-trigger" @click="docs.openSearch">
-        <IconSearch :size="14" />
-        <span class="search-placeholder">{{ activeTab ? activeTab.title : '搜索章节...' }}</span>
-      </button>
+      <SearchBox variant="mobile" />
       <Tooltip placement="bottom">
         <button
           class="icon-btn"
@@ -147,6 +140,8 @@ const themeLabel = computed(() => {
 
 <style scoped>
 .topbar {
+  position: relative;
+  z-index: 100;
   height: var(--topbar-height);
   display: flex;
   align-items: center;
@@ -206,10 +201,6 @@ const themeLabel = computed(() => {
   margin: 0 auto;
 }
 
-.topbar.mobile .row-2 .search-trigger {
-  flex: 1;
-}
-
 .right {
   display: flex;
   align-items: center;
@@ -267,30 +258,5 @@ const themeLabel = computed(() => {
 .icon-btn.active {
   background: var(--accent-soft);
   color: var(--accent);
-}
-
-.search-trigger {
-  width: 100%;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 10px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  color: var(--fg-muted);
-  font-size: 13px;
-  transition: border-color var(--transition), background var(--transition);
-}
-
-.search-trigger:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-inset);
-}
-
-.search-placeholder {
-  flex: 1;
-  text-align: left;
 }
 </style>
