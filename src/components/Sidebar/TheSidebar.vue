@@ -9,6 +9,7 @@ import IconPinFilled from '../icons/IconPinFilled.vue'
 import IconClose from '../icons/IconClose.vue'
 import SidebarTree from './SidebarTree.vue'
 import ContextMenu, { type MenuItem } from '../ContextMenu.vue'
+import { useContextMenu } from '../../composables/useContextMenu'
 
 const docs = useDocsStore()
 const { manifest, openTabs, activeTabId } = storeToRefs(docs)
@@ -18,7 +19,13 @@ defineEmits<{ close: [] }>()
 
 const filterText = ref('')
 const expanded = ref<Record<string, boolean>>({})
-const contextMenu = ref<{ x: number; y: number; nodeId: string } | null>(null)
+const { state: contextMenu, onContext: baseContext, close: closeMenu } = useContextMenu<string>()
+const contextIsLeaf = ref(true)
+
+function onContext(e: MouseEvent, node: DocNode, fullPath: string) {
+  baseContext(e, fullPath)
+  contextIsLeaf.value = isLeaf(node)
+}
 
 function buildPath(node: DocNode, parentPath: string): string {
   return `${parentPath}/${node.path}`
@@ -57,33 +64,39 @@ function closeNode(fullPath: string, e: Event) {
   docs.closeTab(fullPath)
 }
 
-function onContext(e: MouseEvent, node: DocNode, fullPath: string) {
-  e.preventDefault()
-  e.stopPropagation()
-  contextMenu.value = { x: e.clientX, y: e.clientY, nodeId: fullPath }
-}
-
 const menuItems = computed<MenuItem[]>(() => {
   if (!contextMenu.value) return []
-  const id = contextMenu.value.nodeId
+  const id = contextMenu.value.contextId
   const opened = isOpened(id)
+
+  if (contextIsLeaf.value) {
+    return [
+      { id: 'open', label: opened ? '切换到此 Tab' : '打开' },
+      { id: 'copy', label: '复制路径' },
+      { id: 'pin', label: isPinned(id) ? '取消固定' : '固定到顶部' },
+      { divider: true, id: 'd1', label: '' },
+      { id: 'close', label: '关闭', disabled: !opened, shortcut: { mac: '⌘W', win: 'Ctrl+W' } },
+      { id: 'closeOthers', label: '关闭其他', disabled: !opened },
+      { id: 'closeRight', label: '关闭右侧', disabled: !opened }
+    ]
+  }
+
+  const nodeExpanded = !!expanded.value[id]
   return [
-    { id: 'open', label: opened ? '切换到此 Tab' : '打开' },
-    { id: 'copy', label: '复制路径' },
-    { id: 'pin', label: isPinned(id) ? '取消固定' : '固定到顶部' },
-    { divider: true, id: 'd1', label: '' },
-    { id: 'close', label: '关闭', disabled: !opened, shortcut: { mac: '⌘W', win: 'Ctrl+W' } },
-    { id: 'closeOthers', label: '关闭其他', disabled: !opened },
-    { id: 'closeRight', label: '关闭右侧', disabled: !opened }
+    { id: 'toggle', label: nodeExpanded ? '折叠' : '展开' },
+    { id: 'copy', label: '复制路径' }
   ]
 })
 
 function onMenuSelect(id: string) {
   if (!contextMenu.value) return
-  const nodeId = contextMenu.value.nodeId
+  const nodeId = contextMenu.value.contextId
   switch (id) {
     case 'open':
       docs.openTab(nodeId)
+      break
+    case 'toggle':
+      toggle(nodeId)
       break
     case 'copy':
       navigator.clipboard?.writeText(nodeId)
@@ -156,7 +169,7 @@ function onMenuSelect(id: string) {
       :x="contextMenu.x"
       :y="contextMenu.y"
       @select="onMenuSelect"
-      @close="contextMenu = null"
+      @close="closeMenu"
     />
   </div>
 </template>

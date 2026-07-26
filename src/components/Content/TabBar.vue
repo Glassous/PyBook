@@ -2,17 +2,18 @@
 import { storeToRefs } from 'pinia'
 import { useDocsStore } from '../../stores/docs'
 import ContextMenu, { type MenuItem } from '../ContextMenu.vue'
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import type { MoveEvent } from 'sortablejs'
 import type { OpenTab } from '../../types/doc'
 import IconClose from '../icons/IconClose.vue'
 import IconPinFilled from '../icons/IconPinFilled.vue'
+import { useContextMenu } from '../../composables/useContextMenu'
 
 const docs = useDocsStore()
 const { activeTabId } = storeToRefs(docs)
 
-const contextMenu = ref<{ x: number; y: number; tabId: string } | null>(null)
+const { state: contextMenu, onContext, close: closeMenu } = useContextMenu<string>()
 
 // Single source of truth for the draggable list. Setter writes the new order
 // back into the store's openTabs array in place.
@@ -40,15 +41,15 @@ function closeTab(id: string, e: Event) {
   docs.closeTab(id)
 }
 
-function onContext(e: MouseEvent, id: string) {
-  e.preventDefault()
+function onAuxClick(id: string, e: MouseEvent) {
+  if (e.button !== 1) return
   e.stopPropagation()
-  contextMenu.value = { x: e.clientX, y: e.clientY, tabId: id }
+  docs.closeTab(id)
 }
 
 const menuItems = computed<MenuItem[]>(() => {
   if (!contextMenu.value) return []
-  const id = contextMenu.value.tabId
+  const id = contextMenu.value.contextId
   const idx = docs.openTabs.findIndex((t) => t.id === id)
   const hasRight = idx >= 0 && idx < docs.openTabs.length - 1
   return [
@@ -64,7 +65,7 @@ const menuItems = computed<MenuItem[]>(() => {
 
 function onMenuSelect(action: string) {
   if (!contextMenu.value) return
-  const id = contextMenu.value.tabId
+  const id = contextMenu.value.contextId
   switch (action) {
     case 'close':
       docs.closeTab(id)
@@ -115,7 +116,7 @@ function onMenuSelect(action: string) {
         :title="tab.title"
         @click="openTab(tab.id)"
         @contextmenu="onContext($event, tab.id)"
-        @auxclick="closeTab(tab.id, $event)"
+        @auxclick="onAuxClick(tab.id, $event)"
       >
         <IconPinFilled v-if="tab.pinned" :size="11" class="pin-icon" />
         <span class="title">{{ tab.title }}</span>
@@ -135,7 +136,7 @@ function onMenuSelect(action: string) {
       :x="contextMenu.x"
       :y="contextMenu.y"
       @select="onMenuSelect"
-      @close="contextMenu = null"
+      @close="closeMenu"
     />
   </div>
 </template>
