@@ -29,5 +29,8 @@ jobs:
           COS_REGION: ${{ secrets.COS_REGION }}
         run: coscmd config -a "$COS_SECRET_ID" -s "$COS_SECRET_KEY" -b "$COS_BUCKET" -r "$COS_REGION"
 
-      - name: Sync to COS
-        run: coscmd sync ./dist/ /
+      - name: Clear remote files
+        run: coscmd delete -r /
+
+      - name: Upload to COS
+        run: coscmd upload -r ./dist/ /
